@@ -1,0 +1,91 @@
+/* Editor right-click context menu (EDITOR-CONTEXT-MENU-01). Themed
+ * via tokens; mirrors the app's other Radix menu surfaces. */
+
+.content {
+  min-width: 220px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.25rem;
+  box-shadow: var(--shadow-md);
+  z-index: 60;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.85rem;
+  color: var(--text);
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  color: var(--text-muted);
+}
+
+.label {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+.check {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.itemActive {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.itemActive .icon {
+  color: var(--accent);
+}
+
+.item[data-highlighted] {
+  background: var(--accent);
+  color: var(--text-inverse);
+}
+
+.item[data-highlighted] .icon,
+.item[data-highlighted] .check {
+  color: var(--text-inverse);
+}
+
+.item[data-disabled] {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.shortcut {
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.item[data-highlighted] .shortcut {
+  color: var(--text-inverse);
+}
+
+.info {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  min-height: 0;
+}
+
+.separator {
+  height: 1px;
+  background: var(--border);
+  margin: 0.25rem 0;
+}

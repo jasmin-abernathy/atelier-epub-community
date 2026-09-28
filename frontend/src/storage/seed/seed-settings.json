@@ -1,0 +1,124 @@
+{
+  "ai": {
+    "enabled": true,
+    "provider": "anthropic",
+    "api_key": "",
+    "base_url": "https://api.anthropic.com/v1",
+    "max_tokens": 2048,
+    "model": "claude-sonnet-4-6",
+    "temperature": 0.7,
+    "bulk": {
+      "max_ai_fill": 50,
+      "max_ai_template": 50
+    }
+  },
+  "editor": {
+    "autosave_debounce_ms": 800,
+    "draft_save_debounce_ms": 2000,
+    "draft_max_age_days": 30,
+    "ai_context_chars": 2000
+  },
+  "app": {
+    "default_language": "auto",
+    "delete_permanently": false,
+    "description": "Open-source local-first ebook workshop",
+    "name": "Atelier EPUB",
+    "supported_languages": [
+      "de",
+      "en",
+      "es",
+      "fr",
+      "el",
+      "pt",
+      "tr",
+      "ja"
+    ],
+    "trash_auto_delete_days": 90,
+    "trash_auto_delete_enabled": true,
+    "version": "0.11.0",
+    "allow_books_without_author": false,
+    "max_upload_mb": 500
+  },
+  "author": {
+    "name": "",
+    "pen_names": []
+  },
+  "plugins": {
+    "config_dir": "config/plugins",
+    "disabled": [],
+    "enabled": [
+      "export",
+      "help",
+      "getstarted",
+      "ms-tools",
+      "audiobook",
+      "kdp",
+      "translation",
+      "kinderbuch",
+      "grammar",
+      "git-sync",
+      "medium-import",
+      "comics",
+      "story-bible",
+      "learnset"
+    ],
+    "entry_point_group": "bibliogon.plugins"
+  },
+  "ui": {
+    "logo": "assets/logo.svg",
+    "subtitle": "A local-first ebook workshop by Le Potager du Web",
+    "theme": "potager",
+    "title": "Atelier EPUB",
+    "dashboard": {
+      "books_view": "grid",
+      "articles_view": "list",
+      "books_page_size": 25,
+      "articles_page_size": 25
+    },
+    "defaults": {
+      "book_type": "prose",
+      "content_type": "blogpost",
+      "book_language": "en"
+    }
+  },
+  "topics": [],
+  "features": null,
+  "donations": {
+    "enabled": false,
+    "landing_page_url": null,
+    "channels": [
+      {
+        "name": "Liberapay",
+        "url": "https://liberapay.com/astrapi69/donate",
+        "icon": "liberapay",
+        "recommended": true,
+        "description_key": "ui.donations.channels.liberapay_desc"
+      },
+      {
+        "name": "GitHub Sponsors",
+        "url": "https://github.com/sponsors/astrapi69",
+        "icon": "github",
+        "description_key": "ui.donations.channels.github_desc"
+      },
+      {
+        "name": "Ko-fi",
+        "url": "https://ko-fi.com/astrapi69",
+        "icon": "kofi",
+        "description_key": "ui.donations.channels.kofi_desc"
+      },
+      {
+        "name": "PayPal",
+        "url": "https://www.paypal.com/donate/?cmd=_s-xclick&hosted_button_id=MJ7V43GU2H386",
+        "icon": "paypal",
+        "description_key": "ui.donations.channels.paypal_desc"
+      }
+    ]
+  },
+  "updates": {
+    "auto_check": true,
+    "check_interval": "daily",
+    "last_check_at": null,
+    "dismissed_version": null
+  },
+  "_secrets_managed_externally": false
+}

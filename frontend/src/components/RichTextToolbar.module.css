@@ -1,0 +1,35 @@
+/* RichTextToolbar — D6-C properties-pane mount for picture-
+ * book TipTap layouts. Visual style intentionally tighter than
+ * the chapter-editor Toolbar (which is full-width fixed-top);
+ * this lives in the right-panel properties pane with limited
+ * horizontal room, so buttons are smaller + wrap to a second
+ * row if needed.
+ */
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    padding: 6px;
+    border: 1px solid color-mix(in srgb, var(--text, #333) 12%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--text, #333) 3%, transparent);
+    margin-top: 12px;
+}
+
+/* Button styling now comes from the global .btn-icon + .is-active
+ * system (frontend/src/styles/global.css). The local .btn/.btnActive
+ * blocks were removed in the 2026-05-30 component-consistency sweep
+ * (Session 2A) — they duplicated the toolbar-toggle look with
+ * hardcoded hex fallbacks. */
+
+/* Visual divider between button groups (marks / headings /
+ * lists / alignment). Renders as a thin vertical line. */
+.divider {
+    display: inline-block;
+    width: 1px;
+    height: 18px;
+    background: color-mix(in srgb, var(--text, #333) 18%, transparent);
+    margin: 0 2px;
+}

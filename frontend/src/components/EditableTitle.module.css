@@ -1,0 +1,117 @@
+.wrapper {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    position: relative;
+}
+
+.text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.pencil {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: var(--radius-sm);
+    line-height: 0;
+}
+
+.pencil:hover {
+    color: var(--text);
+    background: var(--surface-2, var(--bg-hover));
+}
+
+.pencil:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    color: inherit;
+    background: var(--bg-card);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    padding: 2px 6px;
+}
+
+/* C2 published-work warning banner. Absolutely positioned below the
+ * title so it does not reflow the editor header. Spans only (no div)
+ * because the wrapper is an inline <span>. */
+.warning {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 420px;
+    padding: 10px 12px;
+    font-size: 0.85rem;
+    font-weight: 400;
+    line-height: 1.4;
+    white-space: normal;
+    color: var(--text);
+    background: var(--warning-bg, #fef9c3);
+    border: 1px solid var(--warning, #eab308);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-md);
+}
+
+.warningText {
+    display: block;
+}
+
+.warningActions {
+    display: flex;
+    gap: 8px;
+}
+
+.warningAck {
+    border: none;
+    cursor: pointer;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 0.8rem;
+    font-weight: 600;
+    /* --text-inverse flips with light/dark (like .btn-primary) so
+       the label stays legible on the mode-adjusted --accent;
+       --btn-primary-text was always #fff and failed on the
+       lightened dark-mode accent (studio dark ~1.48:1). */
+    color: var(--text-inverse);
+    background: var(--accent);
+}
+
+.warningAck:hover {
+    filter: brightness(1.05);
+}
+
+.warningCancel {
+    border: 1px solid var(--border);
+    cursor: pointer;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text);
+    background: transparent;
+}
+
+.warningCancel:hover {
+    background: var(--surface-2, var(--bg-hover));
+}

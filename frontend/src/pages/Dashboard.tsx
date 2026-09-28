@@ -1,0 +1,910 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { getStorage } from "../storage";
+import WritingGoalWidget from "../components/book/WritingGoalWidget";
+import NewFromTemplateButton from "../components/book/NewFromTemplateButton";
+import BulkTemplateImportDialog from "../components/book/BulkTemplateImportDialog";
+import FieldClassDialog from "../components/shared/FieldClassDialog";
+import BulkAiFillConfirmDialog from "../components/articles/BulkAiFillConfirmDialog";
+import BookCard from "../components/book/BookCard";
+import BookListView from "../components/book/BookListView";
+import BookBulkActionBar from "../components/book/BookBulkActionBar";
+import TypeToConfirmDialog from "../components/dialogs/TypeToConfirmDialog";
+import { formatActiveBookFilters } from "../utils/format/formatActiveFilters";
+import { useBookSelection } from "../components/book/useBookSelection";
+import ViewToggle from "../components/dashboard/ViewToggle";
+import { useTrashViewMode, useViewMode } from "../hooks/content/useViewMode";
+import { useBackupExport } from "../hooks/ui/useBackupExport";
+import { usePagedList } from "../hooks/ui/usePagedList";
+import DashboardFilterBar from "../components/dashboard/DashboardFilterBar";
+import DashboardFilterSheet from "../components/dashboard/DashboardFilterSheet";
+import ResponsiveFilterControls from "../components/dashboard/ResponsiveFilterControls";
+import TileSelectCheckbox from "../components/picture-book/TileSelectCheckbox";
+import { useBookFilters } from "../hooks/book/useBookFilters";
+import { useDashboardBookData } from "../hooks/book/useDashboardBookData";
+import { useDashboardBulkActions } from "../hooks/book/useDashboardBulkActions";
+import { useBookTypes, bookTypeDefaultTitleKey } from "../hooks/book/useBookTypes";
+import { BookTypeIcon } from "../utils/icons/bookTypeIcon";
+import SplitButton, { type SplitButtonDropdownItem } from "../components/shared/SplitButton";
+import {
+    Plus,
+    BookOpen,
+    Download,
+    Upload,
+    FolderUp,
+    Settings,
+    HelpCircle,
+    Rocket,
+    Trash2,
+    Menu,
+    Search,
+    FileText,
+    LayoutGrid,
+    Sprout,
+} from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { ImportWizardModal } from "../components/import-wizard";
+import OfflineImportDialog from "../components/import/OfflineImportDialog";
+import DropZone from "../lib/components/DropZone";
+import RecentDocuments from "../components/dashboard/RecentDocuments";
+import { makeBookDescriptor } from "../descriptors/bookDescriptor";
+import DashboardTrashView from "../components/dashboard/DashboardTrashView";
+import BulkSelectAllCheckbox from "../components/dashboard/BulkSelectAllCheckbox";
+import ListPaginationControls from "../components/dashboard/ListPaginationControls";
+import styles from "./Dashboard.module.css";
+import FullscreenButton from "../components/shared/FullscreenButton";
+import ThemeToggle from "../components/shared/ThemeToggle";
+import { useTheme } from "../hooks/ui/useTheme";
+import { Moon, Sun } from "lucide-react";
+import { useDialog } from "../components/shared/AppDialog";
+import { useI18n } from "../hooks/useI18n";
+import { useFeature } from "@astrapi69/feature-strategy-react";
+import { FEATURES } from "../features/featureConfig";
+import { useHelp } from "../contexts/HelpContext";
+import { getDonationsConfig, type DonationsConfig } from "../components/settings/SupportSection";
+import DonationOnboardingDialog, {
+    shouldShowDonationOnboarding,
+} from "../components/shared/DonationOnboardingDialog";
+import MigrationWelcomeDialog, {
+    shouldOfferMigration,
+} from "../components/shared/MigrationWelcomeDialog";
+import { setDocumentTitle, resetDocumentMeta } from "../lib/utils/documentMeta";
+// v0.35.1 (2026-05-18): DonationReminderBanner lifted from Dashboard
+// to App.tsx (App-level mount per user-direction "panel ganz oben am
+// Anfang"). Dashboard keeps DonationsConfig + OnboardingDialog only.
+import { EmptyState } from "../lib/components/EmptyState";
+import { LoadingIndicator } from "../components/shared/LoadingIndicator";
+import { useStorageMode } from "../storage/useStorageMode";
+
+export default function Dashboard() {
+    const dialog = useDialog();
+    const bookTypesSnapshot = useBookTypes();
+    const { openHelp } = useHelp();
+    const { t, lang, setLang } = useI18n();
+    // bgb-import is the registry gate for the backend backup/restore family.
+    // The sibling .bgb backup-export has no dedicated id in the feature
+    // contract; both are backend-only and co-disabled offline (policy #78:
+    // visible + explained, never hidden), so the .bgb export rides on
+    // bgb-import's disabled state + reason.
+    const bgbImport = useFeature(FEATURES.BGB_IMPORT);
+    const offline = !bgbImport.isActive;
+    const backupOfflineHint = t(
+        bgbImport.reason ?? "ui.feature.requires_desktop_app",
+        "This feature requires the Bibliogon desktop app",
+    );
+    // Import works in both modes: API mode opens the backend ImportWizardModal,
+    // Dexie mode opens the client-side OfflineImportDialog. The .bgb gate moves
+    // inside that dialog (FEATURES.BGB_IMPORT via the Feature component).
+    const { mode } = useStorageMode();
+    const isDexie = mode === "dexie";
+    // Drag-and-drop import (#312): a file dropped on the dashboard opens the
+    // import dialog pre-loaded (dexie auto-detects via initialFile; API mode
+    // opens the wizard for the upload step).
+    const [droppedFile, setDroppedFile] = useState<File | null>(null);
+    const handleFileDrop = (files: File[]) => {
+        const file = files[0];
+        if (!file) return;
+        setDroppedFile(file);
+        setImportWizardOpen(true);
+    };
+    const { theme, toggle: toggleTheme } = useTheme();
+    // SEO route title (#605).
+    useEffect(() => {
+        setDocumentTitle("Dashboard");
+        return () => resetDocumentMeta();
+    }, []);
+    const [showTrash, setShowTrash] = useState(false);
+    const [donationsConfig, setDonationsConfig] = useState<DonationsConfig | null>(null);
+    // CONFIGURABLE-DEFAULT-CONTENT-BOOK-TYPE-01: workspace default
+    // book-type (ui.defaults.book_type). The split-button primary
+    // "Neues Buch" creates this type (CreateBookPage applies it); the
+    // chevron dropdown lists every other dashboard-visible type.
+    const [defaultBookType, setDefaultBookType] = useState("prose");
+    const [showDonationOnboarding, setShowDonationOnboarding] = useState(false);
+    const [showMigration, setShowMigration] = useState(false);
+    // First-install migration check runs once after the books list loads.
+    const migrationCheckedRef = useRef(false);
+    const [importWizardOpen, setImportWizardOpen] = useState(false);
+    const navigate = useNavigate();
+    const location = useLocation();
+    // Dialog->Pages migration (C2): book creation moved to CreateBookPage
+    // (/books/new). After a prose create it navigates back here with a
+    // `bookCreated` nav-state flag; this ref makes the resulting
+    // donation-onboarding check fire exactly once per arrival.
+    const onboardingHandledRef = useRef(false);
+    const selection = useBookSelection();
+    const {
+        books,
+        setBooks,
+        trash,
+        loading,
+        loadBooks,
+        loadTrash,
+        handleDelete,
+        handleDeletePermanent,
+        handleTrashAction,
+        handleEmptyTrash,
+    } = useDashboardBookData(dialog, selection, t);
+    const filters = useBookFilters(books, t);
+    const { mode: viewMode, setMode: setViewMode } = useViewMode("books");
+    // CONFIGURABLE-DEFAULT-CONTENT-BOOK-TYPE-01: the SplitButton primary
+    // label reflects the configured default book-type. Look up its
+    // ``default_title_key`` in the registry (book-types.yaml SSoT) and
+    // fall back to the generic "Neues Buch" if the type is unknown or
+    // omits the key. Re-reads on every mount (the settings fetch has no
+    // cache), so changing the default in Settings updates the label as
+    // soon as the user navigates back to the Dashboard.
+    const newBookFallbackLabel = t("ui.dashboard.new_book", "Neues Buch");
+    const newBookTitleKey = bookTypeDefaultTitleKey(bookTypesSnapshot, defaultBookType);
+    const newBookLabel = newBookTitleKey
+        ? t(newBookTitleKey, newBookFallbackLabel)
+        : newBookFallbackLabel;
+    // Trash surface keeps an INDEPENDENT view-mode read from a separate
+    // YAML key (``ui.dashboard.books_trash_view``). In-trash toggles
+    // are session-local (no YAML write); persistence is only via the
+    // Settings UI. See ``useTrashViewMode`` for the rationale.
+    const { mode: trashViewMode, setMode: setTrashViewMode } = useTrashViewMode("books");
+    // entity-kit descriptor for the book trash surface, rebuilt when the
+    // locale changes so the column + action labels stay localized.
+    const trashDescriptor = useMemo(() => makeBookDescriptor(t), [t]);
+    // DASHBOARD-PAGINATION-LOAD-MORE-01 C5: paged display of the
+    // active (non-trash) book list. Slices ``filters.filteredBooks``
+    // to ``paged.limit`` for render; "Load more" grows the limit;
+    // PageSizeSelector persists the user's preference. Filter changes
+    // reset the limit (effect below).
+    const paged = usePagedList("books");
+
+    const {
+        handleBulkBookExport,
+        handleBulkBookAiTemplateExport,
+        handleBulkBookDelete,
+        handleBulkBookDeletePermanentRequest,
+        handleBulkBookDeletePermanentConfirmed,
+        bulkBookAiImportOpen,
+        setBulkBookAiImportOpen,
+        bulkBookAiFillFieldsOpen,
+        setBulkBookAiFillFieldsOpen,
+        handleBulkAiFillFieldsSubmit,
+        bulkBookAiFillConfirm,
+        setBulkBookAiFillConfirm,
+        bulkDeleteDialog,
+        setBulkDeleteDialog,
+    } = useDashboardBulkActions({ filters, selection, setBooks, loadBooks, loadTrash, t });
+
+    /** Filter changes invalidate selection because a previously-
+     *  selected book may now be hidden. Pinning to ``selection.clear``
+     *  (stable callback identity) avoids the infinite-render loop the
+     *  articles dashboard hit when depending on the whole selection
+     *  object. */
+    const clearBookSelection = selection.clear;
+    const resetPagination = paged.reset;
+    useEffect(() => {
+        clearBookSelection();
+        // Reset display limit on filter change so the user always
+        // sees the first PAGE_SIZE rows of the new filter result —
+        // not a mid-page slice carried over from the prior filter.
+        resetPagination();
+    }, [filters.searchQuery, filters.genre, filters.language, clearBookSelection, resetPagination]);
+
+    useEffect(() => {
+        loadBooks();
+        loadTrash();
+        // Load donation config once per mount for S-02 OnboardingDialog
+        // logic. The S-03 reminder banner moved to App-level mount in
+        // v0.35.1 and has its own config fetch. Failure is non-critical;
+        // OnboardingDialog stays hidden if it fails.
+        getStorage()
+            .settings.getApp()
+            .then((config) => {
+                const donations = getDonationsConfig(config);
+                setDonationsConfig(donations);
+                const uiConfig = (config.ui || {}) as Record<string, unknown>;
+                const uiDefaults = (uiConfig.defaults || {}) as Record<string, unknown>;
+                const dt = uiDefaults.book_type;
+                if (typeof dt === "string") setDefaultBookType(dt);
+            })
+            .catch(() => {});
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const maybeShowDonationOnboarding = (wasFirstBook: boolean) => {
+        if (!wasFirstBook) return;
+        if (!donationsConfig) return;
+        if (!shouldShowDonationOnboarding()) return;
+        setShowDonationOnboarding(true);
+    };
+
+    // Dialog->Pages migration (C2): CreateBookPage performs the book
+    // create now. When it creates a prose book it returns here with
+    // `location.state.bookCreated`; mirror the former handleCreate
+    // behavior by re-running the first-book donation-onboarding check
+    // once both the books list and the donations config have loaded.
+    // wasFirstBook is inferred from the freshly loaded list length (===1).
+    useEffect(() => {
+        if (onboardingHandledRef.current) return;
+        const navState = location.state as { bookCreated?: boolean } | null;
+        if (!navState?.bookCreated) return;
+        if (loading || !donationsConfig) return;
+        onboardingHandledRef.current = true;
+        maybeShowDonationOnboarding(books.length === 1);
+        // Clear the flag so a refresh / back-nav doesn't re-trigger it.
+        navigate("/", { replace: true, state: null });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [loading, donationsConfig, books, location.state]);
+
+    // First-install data migration (#591): on a fresh install with no
+    // books AND no articles, offer to import a `.bgb` backup made on the
+    // online version. Runs once after the books list loads; the flag (set
+    // on dismiss) keeps it from reappearing. Works in both storage modes.
+    useEffect(() => {
+        if (migrationCheckedRef.current) return;
+        if (loading) return;
+        migrationCheckedRef.current = true;
+        if (books.length > 0) return;
+        if (!shouldOfferMigration()) return;
+        let cancelled = false;
+        void getStorage()
+            .articles.list()
+            .then((articles) => {
+                if (!cancelled && articles.length === 0) setShowMigration(true);
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [loading, books]);
+
+    const handleBackupExport = useBackupExport(offline);
+
+    const handleLanguageChange = (next: "en" | "fr") => {
+        setLang(next);
+        void getStorage()
+            .settings.updateApp({ app: { default_language: next } })
+            .catch(() => {});
+    };
+
+    return (
+        <DropZone
+            className={styles.container}
+            onDrop={handleFileDrop}
+            accept={[".bgb", ".md", ".markdown", ".txt", ".html", ".htm", ".pdf", ".json", ".zip"]}
+            overlayLabel={t("ui.offline_import.drop_hint", "Datei hier ablegen zum Importieren")}
+        >
+            {/* Header */}
+            <header className={styles.header} data-testid="dashboard-header">
+                <div className={styles.headerInner}>
+                    <div
+                        className={styles.logo}
+                        onClick={() => navigate("/")}
+                        role="button"
+                        title="Dashboard"
+                    >
+                        <Sprout size={28} strokeWidth={1.6} />
+                        <div className={styles.brandCopy}>
+                            <h1 className={styles.logoText}>Atelier EPUB</h1>
+                            <span className={`${styles.logoTag} hidden sm:inline`}>
+                                Le Potager du Web
+                            </span>
+                        </div>
+                    </div>
+                    <div className={styles.headerActions}>
+                        <div
+                            className={styles.languageSwitch}
+                            aria-label={lang === "fr" ? "Langue" : "Language"}
+                        >
+                            <button
+                                type="button"
+                                className={lang === "en" ? styles.languageActive : ""}
+                                aria-pressed={lang === "en"}
+                                onClick={() => handleLanguageChange("en")}
+                            >
+                                EN
+                            </button>
+                            <button
+                                type="button"
+                                className={lang === "fr" ? styles.languageActive : ""}
+                                aria-pressed={lang === "fr"}
+                                onClick={() => handleLanguageChange("fr")}
+                            >
+                                FR
+                            </button>
+                        </div>
+                        {/* Always visible. Split-button: the primary
+                         *  click keeps the existing 'new prose book'
+                         *  flow (testid 'new-book-btn' preserved for
+                         *  the 90% case); the chevron exposes
+                         *  picture-book (+ future comic). Pattern
+                         *  mirrors the Toolbar Copy split-button per
+                         *  the 'split-button (default + chevron
+                         *  disclosure)' lessons-learned rule. */}
+                        {/* ARTICLE-TYPES-SSOT-01 C4 (2026-05-29):
+                         *  migrated from inline ``newBookGroup`` to
+                         *  the shared SplitButton primitive. RCU
+                         *  2-surface threshold fires when C5 lands
+                         *  the same shape on the Article Dashboard.
+                         *  Existing testids preserved
+                         *  (new-book-group / new-book-btn /
+                         *  new-book-chevron / new-book-menu-item-*)
+                         *  so E2E specs keep working without
+                         *  modification. */}
+                        <SplitButton
+                            buttonClass="btn btn-primary"
+                            variant="primary"
+                            primaryContent={
+                                <>
+                                    <Plus size={16} />{" "}
+                                    <span className="hide-mobile">{newBookLabel}</span>
+                                </>
+                            }
+                            onPrimaryClick={() => navigate("/books/new")}
+                            chevronTooltip={t(
+                                "ui.dashboard.new_book_more_tooltip",
+                                "Weitere Buch-Arten",
+                            )}
+                            dropdownItems={bookTypesSnapshot.ordered
+                                // Exclude the configured default (created
+                                // by the primary button) so the dropdown
+                                // never duplicates it. Defaults to prose,
+                                // matching the pre-feature behaviour.
+                                .filter(
+                                    (bt) =>
+                                        bt.id !== defaultBookType && bt.dashboard_create_visible,
+                                )
+                                .map(
+                                    (bt): SplitButtonDropdownItem => ({
+                                        id: bt.id,
+                                        content: (
+                                            <>
+                                                <BookTypeIcon iconName={bt.icon} size={14} />
+                                                <span
+                                                    style={{
+                                                        marginLeft: 6,
+                                                    }}
+                                                >
+                                                    {t(bt.label_key, bt.id)}
+                                                </span>
+                                            </>
+                                        ),
+                                        onSelect: () => navigate(`/books/new?type=${bt.id}`),
+                                    }),
+                                )}
+                            groupTestId="new-book-group"
+                            primaryTestId="new-book-btn"
+                            chevronTestId="new-book-chevron"
+                            itemTestIdPrefix="new-book-menu-item"
+                        />
+
+                        {/* Secondary cluster. Fixed-breakpoint collapse via the
+                         *  Tailwind `menu:` screen (1200px worst-case full-bar
+                         *  width; see tailwind.css): shown inline at >=1200px,
+                         *  hidden below it where the hamburger takes over. The
+                         *  decision is viewport-only - language / default-type
+                         *  changes never toggle it. */}
+                        <div
+                            className="hidden menu:flex items-center gap-[6px]"
+                            data-testid="dashboard-header-inline-actions"
+                        >
+                            <NewFromTemplateButton
+                                kind="book"
+                                defaultLanguage={lang === "fr" ? "fr" : "en"}
+                                triggerClassName="btn btn-secondary btn-sm"
+                                triggerTestId="new-book-from-template-btn"
+                                onCreated={(created) => navigate(`/books/${created.id}`)}
+                            />
+                            <button
+                                className="btn btn-secondary btn-sm"
+                                data-testid="articles-nav-btn"
+                                onClick={() => navigate("/articles")}
+                                title={t("ui.dashboard.articles_nav_tooltip", "Artikel verwalten")}
+                            >
+                                {t("ui.dashboard.articles_nav", "Artikel")}
+                            </button>
+                            <div className={styles.headerSeparator} />
+                            <button
+                                className="btn btn-secondary btn-sm"
+                                data-testid="backup-export-btn"
+                                onClick={handleBackupExport}
+                                disabled={offline || books.length === 0}
+                                title={offline ? backupOfflineHint : undefined}
+                            >
+                                <Download size={14} /> {t("ui.dashboard.backup", "Backup")}
+                            </button>
+                            <button
+                                className="btn btn-secondary btn-sm"
+                                data-testid="import-wizard-btn"
+                                onClick={() => setImportWizardOpen(true)}
+                            >
+                                <Upload size={14} /> {t("ui.dashboard.import", "Importieren")}
+                            </button>
+                            <div className={styles.headerSeparator} />
+                            <button
+                                className="btn-icon"
+                                data-testid="portfolio-nav-btn"
+                                onClick={() => navigate("/portfolio")}
+                                title={t("ui.portfolio.title", "Portfolio")}
+                                aria-label={t("ui.portfolio.title", "Portfolio")}
+                            >
+                                <LayoutGrid size={18} />
+                            </button>
+                            <button
+                                className="btn-icon"
+                                onClick={() => navigate("/get-started")}
+                                title={t("ui.get_started.title", "Erste Schritte")}
+                            >
+                                <Rocket size={18} />
+                            </button>
+                            <button
+                                className="btn-icon"
+                                onClick={() => openHelp()}
+                                title={t("ui.dashboard.help", "Hilfe")}
+                            >
+                                <HelpCircle size={18} />
+                            </button>
+                            <button
+                                className="btn-icon"
+                                onClick={() => navigate("/settings")}
+                                title={t("ui.settings.title", "Einstellungen")}
+                            >
+                                <Settings size={18} />
+                            </button>
+                            <button
+                                className="btn-icon"
+                                data-testid="trash-toggle"
+                                aria-label={t("ui.dashboard.trash", "Papierkorb")}
+                                onClick={() => setShowTrash(!showTrash)}
+                                style={
+                                    showTrash
+                                        ? { color: "var(--accent)", position: "relative" }
+                                        : { position: "relative" }
+                                }
+                            >
+                                <Trash2 size={18} />
+                                {trash.length > 0 && (
+                                    <span className={styles.trashBadge} data-testid="trash-badge">
+                                        {trash.length}
+                                    </span>
+                                )}
+                            </button>
+                            <FullscreenButton testidPrefix="dashboard" />
+                            <ThemeToggle />
+                        </div>
+
+                        {/* Overflow: hamburger menu, shown below the 1200px
+                         *  breakpoint (Tailwind `menu:hidden` => visible only
+                         *  under the worst-case full-bar width). Viewport-only,
+                         *  so it never toggles on language / default-type. */}
+                        <div className="menu:hidden">
+                            <DropdownMenu.Root>
+                                <DropdownMenu.Trigger asChild>
+                                    <button
+                                        className="btn-icon"
+                                        data-testid="dashboard-hamburger"
+                                        aria-label={t("ui.dashboard.menu", "Menü")}
+                                    >
+                                        <Menu size={20} />
+                                    </button>
+                                </DropdownMenu.Trigger>
+                                <DropdownMenu.Portal>
+                                    <DropdownMenu.Content
+                                        className="hamburger-menu-content"
+                                        align="end"
+                                        sideOffset={4}
+                                    >
+                                        {/* Cross-nav to the Article Dashboard.
+                                         *  Mirrors the "Bücher" item in the
+                                         *  ArticleList hamburger so the collapsed
+                                         *  menu carries the same actions as the
+                                         *  inline bar. */}
+                                        <DropdownMenu.Item
+                                            className="hamburger-menu-item"
+                                            data-testid="dashboard-hamburger-articles"
+                                            onSelect={() => navigate("/articles")}
+                                        >
+                                            <FileText size={16} />{" "}
+                                            {t("ui.dashboard.articles_nav", "Artikel")}
+                                        </DropdownMenu.Item>
+                                        <DropdownMenu.Separator className="hamburger-menu-separator" />
+                                        <DropdownMenu.Item
+                                            className="hamburger-menu-item"
+                                            onSelect={handleBackupExport}
+                                            disabled={offline}
+                                            title={offline ? backupOfflineHint : undefined}
+                                        >
+                                            <Download size={16} />{" "}
+                                            {t("ui.dashboard.backup", "Backup")}
+                                        </DropdownMenu.Item>
+                                        <DropdownMenu.Item
+                                            className="hamburger-menu-item"
+                                            onSelect={() => setImportWizardOpen(true)}
+                                        >
+                                            <Upload size={16} />{" "}
+                                            {t("ui.dashboard.import", "Importieren")}
+                                        </DropdownMenu.Item>
+                                        <DropdownMenu.Separator className="hamburger-menu-separator" />
+                                        <DropdownMenu.Item
+                                            className="hamburger-menu-item"
+                                            data-testid="dashboard-hamburger-portfolio"
+                                            onSelect={() => navigate("/portfolio")}
+                                        >
+                                            <LayoutGrid size={16} />{" "}
+                                            {t("ui.portfolio.title", "Portfolio")}
+                                        </DropdownMenu.Item>
+                                        <DropdownMenu.Item
+                                            className="hamburger-menu-item"
+                                            onSelect={() => navigate("/get-started")}
+                                        >
+                                            <Rocket size={16} />{" "}
+                                            {t("ui.get_started.title", "Erste Schritte")}
+                                        </DropdownMenu.Item>
+                                        <DropdownMenu.Item
+                                            className="hamburger-menu-item"
+                                            onSelect={() => openHelp()}
+                                        >
+                                            <HelpCircle size={16} />{" "}
+                                            {t("ui.dashboard.help", "Hilfe")}
+                                        </DropdownMenu.Item>
+                                        <DropdownMenu.Item
+                                            className="hamburger-menu-item"
+                                            onSelect={() => navigate("/settings")}
+                                        >
+                                            <Settings size={16} />{" "}
+                                            {t("ui.settings.title", "Einstellungen")}
+                                        </DropdownMenu.Item>
+                                        <DropdownMenu.Separator className="hamburger-menu-separator" />
+                                        <DropdownMenu.Item
+                                            className="hamburger-menu-item"
+                                            onSelect={() => setShowTrash(!showTrash)}
+                                        >
+                                            <Trash2 size={16} />{" "}
+                                            {t("ui.dashboard.trash", "Papierkorb")}{" "}
+                                            {trash.length > 0 && `(${trash.length})`}
+                                        </DropdownMenu.Item>
+                                        <DropdownMenu.Item
+                                            className="hamburger-menu-item"
+                                            onSelect={() => toggleTheme()}
+                                        >
+                                            {theme === "dark" ? (
+                                                <>
+                                                    <Sun size={16} />{" "}
+                                                    {t("ui.dashboard.light_mode", "Light Mode")}
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Moon size={16} />{" "}
+                                                    {t("ui.dashboard.dark_mode", "Dark Mode")}
+                                                </>
+                                            )}
+                                        </DropdownMenu.Item>
+                                    </DropdownMenu.Content>
+                                </DropdownMenu.Portal>
+                            </DropdownMenu.Root>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            {/* Content */}
+            <main id="main-content" className={styles.main}>
+                {/* v0.35.1 (2026-05-18): DonationReminderBanner lifted
+                 *  to App.tsx — App-level mount above <Routes>. The
+                 *  banner now persists across navigation (every page
+                 *  shows it) until the user actively dismisses. */}
+                {/* Writing-Goals belongs to the writing context, not an
+                 *  empty Dashboard: only mount it once the user has books
+                 *  (the widget itself hides further when no writing
+                 *  sessions exist yet, #342). */}
+                {!showTrash && !loading && books.length > 0 && <WritingGoalWidget />}
+                {!showTrash && <RecentDocuments kind="books" reloadKey={books} />}
+                {showTrash ? (
+                    <DashboardTrashView
+                        trash={trash}
+                        trashViewMode={trashViewMode}
+                        setTrashViewMode={setTrashViewMode}
+                        trashDescriptor={trashDescriptor}
+                        onBack={() => setShowTrash(false)}
+                        onEmptyTrash={handleEmptyTrash}
+                        onTrashAction={handleTrashAction}
+                        t={t}
+                    />
+                ) : loading ? (
+                    <LoadingIndicator
+                        testId="dashboard-loading"
+                        variant="block"
+                        label={t("ui.common.loading", "Laden...")}
+                    />
+                ) : books.length === 0 ? (
+                    <EmptyState
+                        testId="dashboard-empty-state"
+                        icon={<Sprout size={56} strokeWidth={1.1} color="var(--accent)" />}
+                        title={t(
+                            "ui.dashboard.welcome",
+                            lang === "fr" ? "Votre ebook, sans le bazar." : "Your ebook, without the clutter.",
+                        )}
+                        body={t(
+                            "ui.dashboard.welcome_text",
+                            lang === "fr"
+                                ? "Créez un livre ou importez un PDF : l’atelier garde la structure utile, enlève le design superflu et vous laisse reprendre la main."
+                                : "Create a book or import a PDF: the workshop keeps useful structure, removes unnecessary design, and leaves you in control.",
+                        )}
+                        actions={
+                            <>
+                                <button
+                                    className="btn btn-primary"
+                                    onClick={() => navigate("/books/new")}
+                                    data-testid="dashboard-empty-create-book"
+                                >
+                                    <Plus size={16} />{" "}
+                                    {t("ui.dashboard.create_book", lang === "fr" ? "Créer un livre" : "Create book")}
+                                </button>
+                                <button
+                                    className="btn btn-secondary"
+                                    onClick={() => setImportWizardOpen(true)}
+                                    data-testid="dashboard-empty-import"
+                                >
+                                    <FolderUp size={16} />{" "}
+                                    {t("ui.dashboard.import_project", lang === "fr" ? "Importer un PDF ou un projet" : "Import PDF or project")}
+                                </button>
+                            </>
+                        }
+                    />
+                ) : (
+                    <>
+                        <div className={styles.mainHeader} data-testid="dashboard-main-header">
+                            <h2 className={styles.mainTitle}>
+                                {t("ui.dashboard.title", "Meine Bücher")}
+                            </h2>
+                            <span className={styles.bookCount}>
+                                {books.length}{" "}
+                                {books.length === 1
+                                    ? t("ui.dashboard.book_singular", "Buch")
+                                    : t("ui.dashboard.book_plural", "Bücher")}
+                            </span>
+                            <div style={{ flex: 1 }} />
+                            <ViewToggle mode={viewMode} onChange={setViewMode} />
+                        </div>
+                        {books.length > 1 && (
+                            <ResponsiveFilterControls
+                                triggerLabel={t("ui.dashboard.filters", "Filter")}
+                                bar={<DashboardFilterBar filters={filters} />}
+                                sheet={<DashboardFilterSheet filters={filters} />}
+                            />
+                        )}
+                        {filters.filteredBooks.length === 0 && books.length > 0 && !loading ? (
+                            <EmptyState
+                                testId="filter-empty-state"
+                                icon={
+                                    <Search size={48} strokeWidth={1} color="var(--text-muted)" />
+                                }
+                                title={t("ui.dashboard.empty_filtered", "Keine Treffer")}
+                                body={t(
+                                    "ui.dashboard.empty_filtered_hint",
+                                    "Es gibt keine Bücher die zu den aktuellen Filtern passen.",
+                                )}
+                                actions={
+                                    <button
+                                        className="btn btn-secondary"
+                                        data-testid="filter-reset-empty"
+                                        onClick={filters.resetFilters}
+                                    >
+                                        {t("ui.dashboard.reset_filters", "Filter zurücksetzen")}
+                                    </button>
+                                }
+                            />
+                        ) : (
+                            <>
+                                {selection.count > 0 ? (
+                                    <BookBulkActionBar
+                                        count={selection.count}
+                                        onExport={(fmt) => void handleBulkBookExport(fmt)}
+                                        onBulkDelete={() => void handleBulkBookDelete(false)}
+                                        onBulkDeletePermanent={handleBulkBookDeletePermanentRequest}
+                                        onBulkAiTemplateExport={() =>
+                                            void handleBulkBookAiTemplateExport()
+                                        }
+                                        onBulkAiTemplateImport={() => setBulkBookAiImportOpen(true)}
+                                        onBulkAiFill={() => setBulkBookAiFillFieldsOpen(true)}
+                                        onClear={selection.clear}
+                                        t={t}
+                                    />
+                                ) : null}
+                                {filters.filteredBooks.length > 0 ? (
+                                    <BulkSelectAllCheckbox
+                                        className={styles.bulkSelectAll}
+                                        testId="book-bulk-select-all"
+                                        count={selection.count}
+                                        total={filters.filteredBooks.length}
+                                        onSelectAll={() =>
+                                            selection.selectAll(
+                                                filters.filteredBooks.map((b) => b.id),
+                                            )
+                                        }
+                                        onClear={selection.clear}
+                                        label={t("ui.dashboard.bulk.select_all", "Select all")}
+                                    />
+                                ) : null}
+                                {(() => {
+                                    // C5: slice to ``paged.limit`` for render.
+                                    // Selection semantics unchanged — select-all
+                                    // still operates on the full filtered set,
+                                    // not just the visible page. The pagination
+                                    // is a display-cost guard, not a selection
+                                    // boundary.
+                                    const visibleBooks = filters.filteredBooks.slice(
+                                        0,
+                                        paged.limit,
+                                    );
+                                    const hasMore =
+                                        filters.filteredBooks.length > visibleBooks.length;
+                                    return (
+                                        <>
+                                            {viewMode === "list" ? (
+                                                <BookListView
+                                                    books={visibleBooks}
+                                                    onClick={(book) => navigate(`/book/${book.id}`)}
+                                                    onDelete={(book) => handleDelete(book.id)}
+                                                    onDeletePermanent={(book) =>
+                                                        handleDeletePermanent(book.id)
+                                                    }
+                                                    isSelected={(book) =>
+                                                        selection.isSelected(book.id)
+                                                    }
+                                                    onToggleSelect={(book) =>
+                                                        selection.toggle(book.id)
+                                                    }
+                                                />
+                                            ) : (
+                                                <div className={styles.grid}>
+                                                    {visibleBooks.map((book) => (
+                                                        <div
+                                                            key={book.id}
+                                                            className={`${styles.tileWrapper}${selection.isSelected(book.id) ? ` ${styles.tileSelected}` : ""}`}
+                                                        >
+                                                            <TileSelectCheckbox
+                                                                checked={selection.isSelected(
+                                                                    book.id,
+                                                                )}
+                                                                onToggle={() =>
+                                                                    selection.toggle(book.id)
+                                                                }
+                                                                testId={`book-bulk-check-${book.id}`}
+                                                                ariaLabel="Select book"
+                                                            />
+                                                            <BookCard
+                                                                book={book}
+                                                                onClick={() =>
+                                                                    navigate(`/book/${book.id}`)
+                                                                }
+                                                                onDelete={() =>
+                                                                    handleDelete(book.id)
+                                                                }
+                                                                onDeletePermanent={() =>
+                                                                    handleDeletePermanent(book.id)
+                                                                }
+                                                            />
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                            {filters.filteredBooks.length > 0 && (
+                                                <ListPaginationControls
+                                                    visibleCount={visibleBooks.length}
+                                                    totalCount={filters.filteredBooks.length}
+                                                    hasMore={hasMore}
+                                                    onLoadMore={paged.loadMore}
+                                                    pageSize={paged.pageSize}
+                                                    onPageSizeChange={paged.setPageSize}
+                                                    t={t}
+                                                    paginationTestId="dashboard-pagination"
+                                                    loadMoreTestId="dashboard-load-more"
+                                                    pageSizeTestId="dashboard-page-size"
+                                                />
+                                            )}
+                                        </>
+                                    );
+                                })()}
+                            </>
+                        )}
+                    </>
+                )}
+            </main>
+
+            {isDexie ? (
+                <OfflineImportDialog
+                    open={importWizardOpen}
+                    initialFile={droppedFile}
+                    onClose={() => {
+                        setImportWizardOpen(false);
+                        setDroppedFile(null);
+                    }}
+                    onImported={() => loadBooks()}
+                />
+            ) : (
+                <ImportWizardModal
+                    open={importWizardOpen}
+                    onClose={() => {
+                        setImportWizardOpen(false);
+                        setDroppedFile(null);
+                    }}
+                    onImported={() => loadBooks()}
+                />
+            )}
+            {donationsConfig ? (
+                <DonationOnboardingDialog
+                    open={showDonationOnboarding}
+                    onClose={() => setShowDonationOnboarding(false)}
+                    donations={donationsConfig}
+                />
+            ) : null}
+            <MigrationWelcomeDialog
+                open={showMigration}
+                onClose={() => setShowMigration(false)}
+                onImport={() => {
+                    setShowMigration(false);
+                    setImportWizardOpen(true);
+                }}
+            />
+            {bulkDeleteDialog && (
+                <TypeToConfirmDialog
+                    open
+                    count={bulkDeleteDialog.count}
+                    filterDescription={formatActiveBookFilters(filters, t)}
+                    itemNoun={t("ui.bulk_delete.items_books", "Bücher")}
+                    onConfirm={() => void handleBulkBookDeletePermanentConfirmed()}
+                    onCancel={() => setBulkDeleteDialog(null)}
+                />
+            )}
+            <BulkTemplateImportDialog
+                open={bulkBookAiImportOpen}
+                kind="book"
+                onClose={() => setBulkBookAiImportOpen(false)}
+                onApplied={() => {
+                    selection.clear();
+                    void loadBooks();
+                }}
+            />
+            <FieldClassDialog
+                open={bulkBookAiFillFieldsOpen}
+                kind="book"
+                onClose={() => setBulkBookAiFillFieldsOpen(false)}
+                onSubmit={handleBulkAiFillFieldsSubmit}
+                title={t(
+                    "ui.bulk_ai_fill.field_class_dialog_title",
+                    "Bulk AI fill: pick field-classes",
+                )}
+                submitLabel={t("ui.bulk_ai_fill.field_class_dialog_submit", "Continue to estimate")}
+            />
+            {bulkBookAiFillConfirm && (
+                <BulkAiFillConfirmDialog
+                    open
+                    onClose={() => setBulkBookAiFillConfirm(null)}
+                    kind="book"
+                    ids={bulkBookAiFillConfirm.ids}
+                    fieldClasses={bulkBookAiFillConfirm.fieldClasses}
+                    force={bulkBookAiFillConfirm.force}
+                    inlineImageCount={bulkBookAiFillConfirm.inlineImageCount}
+                />
+            )}
+        </DropZone>
+    );
+}

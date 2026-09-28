@@ -1,0 +1,495 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    background: var(--bg-primary);
+    color: var(--text);
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+    flex-shrink: 0;
+}
+
+.headerTitle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.headerCount {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: color-mix(in srgb, var(--text) 60%, transparent);
+}
+
+.headerActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.actionButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font-size: 0.8125rem;
+    cursor: pointer;
+}
+
+.actionButton:hover {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 20px;
+}
+
+.empty {
+    padding: 40px 20px;
+    text-align: center;
+    color: color-mix(in srgb, var(--text) 60%, transparent);
+}
+
+.actGroup {
+    margin-bottom: 28px;
+}
+
+.actGroupHeader {
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: color-mix(in srgb, var(--text) 55%, transparent);
+    margin: 0 0 12px 4px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+}
+
+.card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: color-mix(in srgb, var(--text) 3%, var(--bg-primary));
+    border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+    text-align: left;
+    font-family: inherit;
+    color: inherit;
+    padding: 0;
+    width: 100%;
+}
+
+.card:hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--text) 22%, transparent);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.cardMoodBorder {
+    border-left-width: 4px;
+    border-left-style: solid;
+}
+
+.thumbnail {
+    aspect-ratio: 1 / 1;
+    background: color-mix(in srgb, var(--text) 5%, var(--bg-primary));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: color-mix(in srgb, var(--text) 30%, transparent);
+    overflow: hidden;
+}
+
+.thumbnailImg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.body {
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 88px;
+}
+
+.titleRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.position {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: color-mix(in srgb, var(--text) 50%, transparent);
+    flex-shrink: 0;
+}
+
+.title {
+    font-size: 0.875rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
+}
+
+.titlePlaceholder {
+    composes: title;
+    color: color-mix(in srgb, var(--text) 40%, transparent);
+    font-style: italic;
+}
+
+.metaRow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: auto;
+}
+
+.tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    color: color-mix(in srgb, var(--text) 75%, transparent);
+}
+
+.beatTag {
+    composes: tag;
+    background: color-mix(in srgb, var(--accent, var(--text)) 18%, transparent);
+    color: color-mix(in srgb, var(--text) 85%, transparent);
+    text-transform: capitalize;
+    font-weight: 500;
+}
+
+.actGroupInput {
+    width: 100%;
+    margin-top: 4px;
+    padding: 5px 8px;
+    border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--text) 2%, var(--bg-primary));
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.75rem;
+    transition: border-color 0.12s, background 0.12s;
+}
+
+.actGroupInput:hover {
+    border-color: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+.actGroupInput:focus {
+    outline: none;
+    border-color: var(--accent, color-mix(in srgb, var(--text) 40%, transparent));
+    background: var(--bg-primary);
+}
+
+.actGroupInput::placeholder {
+    color: color-mix(in srgb, var(--text) 40%, transparent);
+    font-style: italic;
+}
+
+.moodPalette {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+    padding: 4px 0;
+}
+
+.moodSwatch {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 1.5px solid color-mix(in srgb, var(--text) 25%, transparent);
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+
+.moodSwatch:hover {
+    transform: scale(1.18);
+    border-color: color-mix(in srgb, var(--text) 35%, transparent);
+}
+
+.moodSwatch:focus-visible {
+    outline: 2px solid var(--accent, var(--text));
+    outline-offset: 1px;
+}
+
+.moodSwatchSelected {
+    border-color: var(--text);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--bg-primary) 100%, transparent),
+        0 0 0 3.5px var(--text);
+}
+
+.moodClear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 1.5px solid color-mix(in srgb, var(--text) 25%, transparent);
+    border-radius: 50%;
+    background: transparent;
+    color: color-mix(in srgb, var(--text) 60%, transparent);
+    cursor: pointer;
+    transition: transform 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.moodClear:hover {
+    transform: scale(1.18);
+    border-color: var(--danger, #dc2626);
+    color: var(--danger, #dc2626);
+}
+
+.beatSelect {
+    width: 100%;
+    margin-top: 4px;
+    padding: 5px 8px;
+    border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--text) 2%, var(--bg-primary));
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+    appearance: auto;
+    transition: border-color 0.12s, background 0.12s;
+}
+
+.beatSelect:hover {
+    border-color: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+.beatSelect:focus {
+    outline: none;
+    border-color: var(--accent, color-mix(in srgb, var(--text) 40%, transparent));
+    background: var(--bg-primary);
+}
+
+.notesEditor {
+    width: 100%;
+    min-height: 38px;
+    margin-top: 4px;
+    padding: 6px 8px;
+    border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--text) 2%, var(--bg-primary));
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    resize: vertical;
+    transition: border-color 0.12s, background 0.12s;
+}
+
+.notesEditor:hover {
+    border-color: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+.notesEditor:focus {
+    outline: none;
+    border-color: var(--accent, color-mix(in srgb, var(--text) 40%, transparent));
+    background: var(--bg-primary);
+}
+
+.notesEditor::placeholder {
+    color: color-mix(in srgb, var(--text) 40%, transparent);
+    font-style: italic;
+}
+
+.dragHandle {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--bg-primary) 80%, transparent);
+    color: color-mix(in srgb, var(--text) 50%, transparent);
+    cursor: grab;
+    opacity: 0;
+    transition: opacity 0.15s, background 0.15s, color 0.15s;
+    z-index: 2;
+    user-select: none;
+}
+
+.card:hover ~ .dragHandle,
+div:hover > .dragHandle,
+.dragHandle:hover,
+.dragHandle:focus-visible {
+    opacity: 1;
+    color: var(--text);
+    background: color-mix(in srgb, var(--bg-primary) 95%, transparent);
+}
+
+.dragHandle:active {
+    cursor: grabbing;
+}
+
+/* Story Bible integration (C2 + C5). bodyRow lays the scroll area
+   and the StoryBibleSidebar (a 280px flex child) side by side. */
+.bodyRow {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+/* Entity badges on a card (C5): a small wrap row of clickable chips,
+   each tinted by its entity-type color (data value, like mood). */
+.entityBadges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.entityBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    max-width: 100%;
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+    font-size: 0.72rem;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.entityBadge:hover,
+.entityBadge:focus-visible {
+    background: var(--bg-hover);
+}
+
+.entityBadgeName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 90px;
+    color: var(--text);
+}
+
+.entityBadgeMore {
+    align-self: center;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+/* C6: a card highlights as a valid drop target while an entity is
+   dragged over it from the Story Bible sidebar. */
+.cardDropTarget {
+    outline: 2px dashed var(--accent);
+    outline-offset: 2px;
+    background: var(--bg-hover);
+}
+
+/* C8: entity filter bar above the grid (multi-select chips; grid
+   shows only pages where ALL selected entities appear). */
+.entityFilter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.entityFilterLabel {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.filterChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.filterChip:hover,
+.filterChip:focus-visible {
+    background: var(--bg-hover);
+}
+
+.filterChipActive {
+    border-color: var(--accent);
+    background: var(--bg-hover);
+    font-weight: 600;
+}
+
+.filterClear {
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+/* C11: continuity warning badge on a card (advisory, dismissable). */
+.warnBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+    color: var(--warning);
+}
+
+.warnDismiss {
+    display: inline-flex;
+    border: none;
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0;
+}
+
+.warnDismiss:hover {
+    color: var(--text);
+}

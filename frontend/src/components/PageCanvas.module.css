@@ -1,0 +1,499 @@
+/* PB-PHASE4 Session 4 Commit 1: layout-aware canvas rendering.
+ *
+ * Each PageLayout enum value gets its own CSS-Module class
+ * applied to the canvas root via LAYOUT_CLASS in PageCanvas.tsx.
+ * The JSX stays single — CSS Grid templates handle the spatial
+ * differences, and two layouts (speech_bubble +
+ * image_full_text_overlay) overlay the text region via
+ * position: absolute on top of the image.
+ *
+ * Visual containers (per-region borders + background tints +
+ * overlay/text-only special-case styling) land in Commit 2.
+ */
+
+.canvasWrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 720px;
+    margin: 0 auto;
+}
+
+.canvas {
+    display: grid;
+    aspect-ratio: 4 / 3;
+    width: 100%;
+    border-radius: 8px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+    /* Session 4 Commit 2: outer frame border. Defines the page
+     * boundary against the editor background. */
+    border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+    position: relative;
+}
+
+/* --- Per-layout grid templates --- */
+
+/* Session 4c D1: rows 60/40 -> 70/30 (more image, less text).
+ * User feedback: "Bild zu klein, zentriert; Text linksbuendig.
+ * Disharmonisch." The 70/30 ratio matches the kinderbuch.css
+ * speculative draft + standard picture-book typography. */
+.canvasLayoutImageTopTextBottom {
+    grid-template-areas:
+        "image"
+        "text";
+    grid-template-columns: 1fr;
+    grid-template-rows: 70% 30%;
+}
+
+/* Session 4c D1: cols 50/50 -> 60/40 (more image, less text).
+ * User feedback: "Verhaeltnis 30/30/40 statt gewuenscht 60/40". */
+.canvasLayoutImageLeftTextRight {
+    grid-template-areas: "image text";
+    grid-template-columns: 60% 40%;
+    grid-template-rows: 1fr;
+}
+
+.canvasLayoutImageFullTextOverlay,
+.canvasLayoutSpeechBubble {
+    grid-template-areas: "image";
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+}
+
+.canvasLayoutTextOnly {
+    grid-template-areas: "text";
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+}
+
+/* Picture-Book Layout Expansion Phase 1 C2 (2026-05-28). The
+ * 3 new single-image layouts: 2 mirrors of existing geometry
+ * + 1 full-bleed-no-text variant. Mirrors share the parent's
+ * 70/30 + 60/40 ratios so author-set page rhythm survives a
+ * layout-direction swap. */
+
+.canvasLayoutImageBottomTextTop {
+    grid-template-areas:
+        "text"
+        "image";
+    grid-template-columns: 1fr;
+    grid-template-rows: 30% 70%;
+}
+
+.canvasLayoutImageRightTextLeft {
+    grid-template-areas: "text image";
+    grid-template-columns: 40% 60%;
+    grid-template-rows: 1fr;
+}
+
+.canvasLayoutImageFullNoText {
+    grid-template-areas: "image";
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+}
+
+/* Picture-Book Layout Expansion Phase 2 C2 (2026-05-28). The
+ * 4 multi-image layouts use the M1 storage strategy: PRIMARY
+ * image stays on Page.image_asset_id and renders in the
+ * .regionImage area (grid-area: image); SECONDARY image lives
+ * in layout_config[layout].secondary_image_asset_id and renders
+ * in the .regionImageSecondary area (grid-area: imageSecondary)
+ * via writeSecondaryImageAssetId. Phase 2 C2 ships the first of
+ * the four — two_images_text_center — with a 3-row grid:
+ * primary image on top (40 %), centred text band (20 %), and
+ * secondary image on the bottom (40 %). The remaining 3 layouts
+ * (split_horizontal, split_vertical, image_border_text_center)
+ * land in C3..C5, each adding its own grid template that uses
+ * the same .regionImage + .regionImageSecondary areas. */
+
+.canvasLayoutTwoImagesTextCenter {
+    grid-template-areas:
+        "image"
+        "text"
+        "imageSecondary";
+    grid-template-columns: 1fr;
+    grid-template-rows: 40% 20% 40%;
+}
+
+/* Phase 2 C3 (2026-05-28). split_horizontal: two equal-width
+ * images side by side (50 / 50), optional Tier-Property caption
+ * below spanning both columns. Default to 75 / 25 row split so
+ * the image strip dominates and the caption is a quiet footer. */
+
+.canvasLayoutSplitHorizontal {
+    grid-template-areas:
+        "image imageSecondary"
+        "text text";
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 75% 25%;
+}
+
+/* Phase 2 C4 (2026-05-28). split_vertical: two equal-height images
+ * directly stacked (no text band between them), optional thin
+ * caption strip at the bottom (10 %). Distinct from
+ * two_images_text_center which puts a prominent text band BETWEEN
+ * the images (40/20/40); split_vertical keeps the images adjacent
+ * (45/45) so a 2-photo spread reads as a single visual unit. */
+
+.canvasLayoutSplitVertical {
+    grid-template-areas:
+        "image"
+        "imageSecondary"
+        "text";
+    grid-template-columns: 1fr;
+    grid-template-rows: 45% 45% 10%;
+}
+
+/* Phase 2 C5 (2026-05-28). image_border_text_center: PRIMARY image
+ * fills the entire canvas as a decorative frame; text region is
+ * an absolutely-positioned, centred panel with a semi-transparent
+ * backdrop. The image-showing-around-the-text-panel produces the
+ * "border / frame" visual effect. Single-image layout — does NOT
+ * use the secondary image affordance (image_border_text_center is
+ * intentionally NOT in MULTI_IMAGE_LAYOUTS). Tier-Property text
+ * region per the adjudicated Q4. */
+
+.canvasLayoutImageBorderTextCenter {
+    grid-template-areas: "image";
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+}
+
+/* Centred text panel: 15 % margin from every edge so the image
+ * shows as a frame around it. Default backdrop is rgba(0,0,0,0.5);
+ * the body's text_backdrop_opacity slider can tune it (mirrors
+ * image_full_text_overlay's existing backdrop control). */
+.canvasLayoutImageBorderTextCenter .regionText {
+    position: absolute;
+    top: 15%;
+    bottom: 15%;
+    left: 15%;
+    right: 15%;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1em;
+    border-radius: 4px;
+    color: white;
+}
+
+/* --- Region defaults --- */
+
+.region {
+    overflow: hidden;
+    min-width: 0;
+    min-height: 0;
+}
+
+.regionImage {
+    grid-area: image;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Session 4c D2: position: relative anchors the on-image
+     * replace-button overlay (top-right). */
+    position: relative;
+}
+
+.regionText {
+    grid-area: text;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Phase 2 C2 (2026-05-28). Secondary image region for the
+ * multi-image layouts (two_images_text_center, split_horizontal,
+ * split_vertical, image_border_text_center). Mirrors .regionImage
+ * — same flex centring, same position: relative so the on-image
+ * replace-button overlay anchors correctly. Per-layout CSS picks
+ * the grid-area: imageSecondary for the slot's position. */
+
+.regionImageSecondary {
+    grid-area: imageSecondary;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+/* Session 4 Commit 2: visual containers (D+E hybrid — borders +
+ * subtle background tints) for spatial clarity in the standard
+ * stacked / split layouts. Author needs to see at a glance where
+ * the image region ends and the text region begins. Overlay-mode
+ * and speech-bubble layouts intentionally skip the region
+ * borders (their text region is positioned over the image and
+ * has its own backdrop / bubble styling). */
+
+/* PB-PHASE4 Session 4c-B-1 manual smoke Bug 2 (2026-05-18):
+ * the Finding B fix (border 14% -> 25% opacity-mix) was still
+ * too subtle in user re-smoke. Switched to the dedicated
+ * ``--border-strong`` theme token + 2px width — purpose-built
+ * for visible dividers, defined in every palette (Classic /
+ * Cool / Nord / Studio / Notebook x light/dark = 10 variants).
+ * No more opacity-mix off ``--text`` (which goes nearly
+ * invisible at low opacities on light themes); the dedicated
+ * token has the right contrast across all 10 theme variants.
+ *
+ * Width bumped from 1px to 2px for clear visual weight against
+ * the RichTextEditor's 10px text padding that was visually
+ * swallowing the original 1px border.
+ *
+ * History:
+ *   - Session 4 Commit 2: 1px solid 14% opacity-mix (original)
+ *   - Finding B (a69a54d): 1px solid 25% opacity-mix
+ *   - Bug 2 (this commit): 2px solid var(--border-strong)
+ *
+ * Applies ONLY to image_top_text_bottom + image_left_text_right.
+ * speech_bubble + image_full_text_overlay layouts intentionally
+ * keep their existing positioned-text styling (bubble has its
+ * own backdrop + drop-shadow; overlay has its own dark band).
+ * text_only has no image region to separate from.
+ */
+.canvasLayoutImageTopTextBottom .regionImage {
+    border-bottom: 2px solid var(--border-strong);
+}
+
+.canvasLayoutImageLeftTextRight .regionImage {
+    border-right: 2px solid var(--border-strong);
+}
+
+/* Phase 1 C2 mirrors: dividers on the swapped axis so the
+ * spatial cue follows the image region (border lives on the
+ * edge between the two regions, not on the canvas perimeter). */
+.canvasLayoutImageBottomTextTop .regionImage {
+    border-top: 2px solid var(--border-strong);
+}
+
+.canvasLayoutImageRightTextLeft .regionImage {
+    border-left: 2px solid var(--border-strong);
+}
+
+.canvasLayoutImageTopTextBottom .regionText,
+.canvasLayoutImageLeftTextRight .regionText,
+.canvasLayoutImageBottomTextTop .regionText,
+.canvasLayoutImageRightTextLeft .regionText {
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+/* text_only keeps the lower 5% tint — there's no image region
+ * to separate from, so the tint is purely "this is the text
+ * surface" decoration. Bumping it to 10% here would just feel
+ * heavier without solving any separator problem. */
+.canvasLayoutTextOnly .regionText {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+/* --- Overlay-mode text region --- */
+
+/* Session 4c D1: max-height 50% -> 35%, opacity 0.55 -> 0.45.
+ * User feedback: "nicht natuerlich (Text-Position oder Opacity-
+ * Verhaeltnis)". Smaller text band + lighter backdrop feels less
+ * heavy. Per-page config (text_position + text_backdrop_opacity)
+ * lets the author override per Session 4c LayoutConfig*. */
+.canvasLayoutImageFullTextOverlay .regionText {
+    grid-area: unset;
+    position: absolute;
+    inset: auto 0 0 0;
+    background: rgba(0, 0, 0, 0.45);
+    color: white;
+    padding: 12px 16px;
+    max-height: 35%;
+}
+
+.canvasLayoutImageFullTextOverlay .regionText .textInput {
+    color: white;
+}
+
+.canvasLayoutImageFullTextOverlay .regionText .textInput::placeholder {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+/* --- Speech-bubble text region (D2a: bottom-center, ~40% width,
+ *      no anchor-position UI; future repositioning tracked via
+ *      PICTURE-BOOK-SPEECH-BUBBLE-POSITIONING-01 in backlog). --- */
+
+.canvasLayoutSpeechBubble .regionText {
+    grid-area: unset;
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 40%;
+    min-width: 180px;
+    background: var(--bg-card);
+    color: var(--text-primary);
+    padding: 10px 14px;
+    border-radius: 16px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+/* --- Image + placeholder --- */
+
+/* Session 4c D1: speech_bubble overrides object-fit to cover so
+ * the image fills the canvas (user feedback: "Bild zu klein").
+ * Other layouts keep contain by default; the layout_config
+ * image_fit key lets the author switch per page. */
+.image {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.canvasLayoutSpeechBubble .image {
+    object-fit: cover;
+}
+
+/* Session 4c-A Bug B fix: image_full_text_overlay also defaults
+ * to cover so the image fills the canvas. Without this, an image
+ * whose aspect ratio differs from 4:3 letterboxes inside its
+ * region; the absolutely-positioned text-region (left:0 right:0)
+ * then extends past the visible image bounds. User reported "text
+ * container overlaps image plus is wider than image". cover fills
+ * the canvas so left:0 right:0 = aligned-to-image-edges.
+ *
+ * Like speech_bubble's same override, this is a CSS-level default;
+ * a future image_fit knob in LayoutConfigImageRow would override
+ * via the inline-style path. Currently image_full_text_overlay
+ * has NO image_fit dropdown (see D5 spec: text_position +
+ * text_backdrop_opacity only); the configurability lives in
+ * Bug D backlog at PICTURE-BOOK-TEXT-CONFIGURATION-01. */
+.canvasLayoutImageFullTextOverlay .image {
+    object-fit: cover;
+}
+
+.imagePlaceholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    color: color-mix(in srgb, var(--text) 50%, transparent);
+    font-size: 0.875rem;
+}
+
+/* --- Textarea: fills its region in every layout --- */
+
+.textInput {
+    flex: 1;
+    width: 100%;
+    min-height: 60px;
+    padding: 10px 12px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    resize: none;
+}
+
+.canvasLayoutSpeechBubble .regionText .textInput,
+.canvasLayoutImageFullTextOverlay .regionText .textInput {
+    padding: 0;
+}
+
+/* 4c-B-2 C3: Tier 2 Typography inherits from the bubble's
+ * inline-style emitted by speechBubbleInlineStyle. font-family +
+ * color already inherit via .textInput; font-size, font-weight,
+ * text-align need explicit ``inherit`` overrides because the
+ * defaults above hardcode them.
+ * PADDING-FONT-STYLE-01 C2: font-style also added so the italic
+ * toggle cascades from the parent into the textarea (browser
+ * default for textarea is font-style: normal). */
+.canvasLayoutSpeechBubble .regionText .textInput {
+    font-size: inherit;
+    font-weight: inherit;
+    text-align: inherit;
+    font-style: inherit;
+}
+
+.textInput:focus {
+    outline: none;
+}
+
+/* Session 4c D2: on-image hover overlay for the upload/replace
+ * action. Notion-style top-right toolbar. Hidden by default
+ * (opacity 0 + pointer-events none) so it doesn't obscure the
+ * image. Revealed on hover (.regionImage:hover ~ .imageReplaceBtn)
+ * + on focus-within so keyboard users can tab in. */
+.imageReplaceBtn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.55);
+    color: white;
+    cursor: pointer;
+    font-size: 0.8125rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+    z-index: 2;
+}
+
+.regionImage:hover .imageReplaceBtn,
+.regionImage:focus-within .imageReplaceBtn,
+/* Phase 2 multi-image fix (2026-05-28): the secondary image
+ * region was invisible to the hover-reveal rule because the
+ * selector was scoped to .regionImage only. Add .regionImageSecondary
+ * so the secondary upload button is reachable via mouse hover +
+ * keyboard tab. */
+.regionImageSecondary:hover .imageReplaceBtn,
+.regionImageSecondary:focus-within .imageReplaceBtn,
+.imageReplaceBtn:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Phase 2 multi-image fix (2026-05-28): always-visible upload
+ * affordance when no image is present. The hover-reveal pattern
+ * is great for replace-existing-image (less visual clutter)
+ * but hides the upload affordance entirely on empty slots. When
+ * the placeholder is showing — which it always is for new
+ * multi-image layouts before the user uploads a secondary
+ * asset — the upload button stays visible. Same rule applies to
+ * the primary image region's empty state, addressing the same
+ * discoverability gap there. */
+.regionImage:has(.imagePlaceholder) .imageReplaceBtn,
+.regionImageSecondary:has(.imagePlaceholder) .imageReplaceBtn {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.imageReplaceBtn:hover:not(:disabled) {
+    background: rgba(0, 0, 0, 0.75);
+}
+
+.imageReplaceBtn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.imageReplaceBtn:focus-visible {
+    outline: 2px solid var(--accent, white);
+    outline-offset: 2px;
+}
+
+.imageReplaceLabel {
+    font-size: 0.75rem;
+    line-height: 1;
+}
+
+.fileInput {
+    display: none;
+}
+
+.uploadError {
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--danger, #c0392b) 18%, transparent);
+    color: var(--danger, #c0392b);
+    font-size: 0.875rem;
+}

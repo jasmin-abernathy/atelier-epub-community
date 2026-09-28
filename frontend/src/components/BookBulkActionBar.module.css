@@ -1,0 +1,27 @@
+/**
+ * Book-side bulk-action bar local styles. The sticky-top
+ * container + count badge moved to BulkActionBar.module.css
+ * (RECURRING-COMPONENT-AUDIT-01 candidate #2 extraction,
+ * 2026-05-22). Book-specific format/select/spacer/warnings
+ * stay here.
+ */
+
+.label {
+    color: var(--text-secondary);
+    font-size: 13px;
+    margin-right: 4px;
+}
+
+.spacer {
+    flex: 1;
+}
+
+.warning {
+    color: var(--warning);
+    font-size: 13px;
+}
+
+.error {
+    color: var(--danger);
+    font-size: 13px;
+}

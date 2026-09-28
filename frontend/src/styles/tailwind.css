@@ -1,0 +1,148 @@
+/*
+ * Tailwind v4 entry — Tailwind + shadcn/ui adoption, Phase A.
+ *
+ * Preflight is INTENTIONALLY OMITTED. Tailwind's base reset would
+ * restyle every existing surface (headings, lists, buttons, borders);
+ * Bibliogon already has a complete base in ``global.css``. So we import
+ * only the ``theme`` + ``utilities`` layers here. Consequences:
+ *   - Existing app styling is untouched; Tailwind contributes only
+ *     opt-in utility classes for NEW component work.
+ *   - Utilities live in ``layer(utilities)``; ``global.css`` is
+ *     unlayered, and unlayered rules outrank layered ones in the
+ *     cascade. So a Tailwind utility can never silently override an
+ *     existing ``global.css`` rule -> safe co-existence by construction.
+ * Adopting Preflight (and migrating the base layer) is a deliberate
+ * later phase, not Phase A.
+ */
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/*
+ * Dialog overflow guard. Long unbroken strings (SHA hashes, URLs,
+ * file names) would otherwise stretch a dialog past its max-width and
+ * spill over the edge. ``overflow-wrap`` is an inherited property, and
+ * Radix sets ``role="dialog"`` / ``role="alertdialog"`` on every
+ * dialog content node at runtime, so this single base-layer rule wraps
+ * the text inside EVERY dialog (the shared ``DialogContent`` base AND
+ * the raw-Radix dialogs) without per-component edits. Lives in the
+ * Tailwind entry (an ``@apply`` directive), not global.css, per the
+ * Tailwind-first rule.
+ */
+@layer base {
+    [role="dialog"],
+    [role="alertdialog"] {
+        @apply [overflow-wrap:anywhere];
+    }
+}
+
+/*
+ * Token bridge. ``inline`` makes every generated utility emit the
+ * referenced custom property AT THE POINT OF USE rather than capturing
+ * a static value, so runtime palette + dark-mode switching (driven by
+ * the ``[data-app-theme]`` / ``[data-theme="dark"]`` attributes that
+ * global.css keys off) propagates live through the utilities.
+ */
+@theme inline {
+    /*
+     * Wipe Tailwind's default color palette. The ONLY color utilities
+     * that exist are the semantic, token-mapped ones below -- so a
+     * stray ``bg-red-500`` / ``text-blue-600`` escape hatch is simply
+     * not generatable. Color stays single-sourced in global.css, and
+     * ``make verify-theme`` (which audits global.css tokens + WCAG
+     * contrast) remains authoritative for the whole UI.
+     * ``transparent`` / ``current`` / ``inherit`` are Tailwind
+     * built-ins and remain available regardless of this reset.
+     */
+    --color-*: initial;
+
+    /*
+     * shadcn/ui canonical semantic names, each aliased onto a Bibliogon
+     * design token. shadcn components reference these names verbatim
+     * (``bg-background``, ``text-foreground``, ``bg-primary``, ...), so
+     * they theme correctly across all 12 variants with zero hardcoded
+     * color. The shadcn names are pure aliases; the hex still lives
+     * only in global.css.
+     */
+    --color-background: var(--bg-primary);
+    --color-foreground: var(--text);
+
+    --color-card: var(--bg-card);
+    --color-card-foreground: var(--text);
+    --color-popover: var(--bg-card);
+    --color-popover-foreground: var(--text);
+
+    --color-primary: var(--accent);
+    --color-primary-foreground: var(--btn-primary-text);
+    --color-secondary: var(--surface-2);
+    --color-secondary-foreground: var(--text);
+
+    --color-muted: var(--bg-secondary);
+    --color-muted-foreground: var(--text-muted);
+    --color-accent: var(--accent-light);
+    --color-accent-foreground: var(--accent-hover);
+
+    --color-destructive: var(--danger);
+    --color-destructive-foreground: var(--btn-primary-text);
+
+    --color-border: var(--border);
+    --color-input: var(--border);
+    --color-ring: var(--accent);
+
+    /* Bibliogon-native status semantics (used outside the shadcn set). */
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+
+    /* Neutral keywords kept available after the palette reset. */
+    --color-white: #fff;
+    --color-black: #000;
+}
+
+/*
+ * Custom responsive breakpoint for the app-header single-line collapse.
+ * 1200px (75rem) is the worst-case full menu-bar width across all 8
+ * locales + the longest default book/content-type label, + a safety
+ * margin (the widest case is the Book Dashboard in es/pt/el, where
+ * "Backup" is an ~18-char phrase). The header shows the full inline bar
+ * at `menu:` and up (`hidden menu:flex`) and the hamburger below it
+ * (`menu:hidden`). The decision is viewport-only, so a language or
+ * default-type change can never toggle the layout (no two-line wrap, no
+ * jump between full-bar and hamburger).
+ */
+@theme {
+    --breakpoint-menu: 75rem;
+}
+
+/*
+ * Radix-Collapsible open/close height animation (#109). Radix exposes
+ * the measured content height as ``--radix-collapsible-content-height``;
+ * the keyframes animate between 0 and that value, and consumers opt in
+ * via ``data-[state=open]:animate-collapsible-down`` +
+ * ``data-[state=closed]:animate-collapsible-up`` (+ ``overflow-hidden``)
+ * on ``Collapsible.Content``. Shared by every collapsible section in
+ * the picture-book / comic editor sidebars so all sections animate
+ * consistently (the Tier sections previously snapped open/closed).
+ */
+@theme {
+    --animate-collapsible-down: collapsible-down 200ms ease-out;
+    --animate-collapsible-up: collapsible-up 200ms ease-out;
+
+    @keyframes collapsible-down {
+        from {
+            height: 0;
+        }
+        to {
+            height: var(--radix-collapsible-content-height);
+        }
+    }
+
+    @keyframes collapsible-up {
+        from {
+            height: var(--radix-collapsible-content-height);
+        }
+        to {
+            height: 0;
+        }
+    }
+}

@@ -1,0 +1,263 @@
+/* Picture-Book Layout Expansion Phase 3 C1 (2026-05-28).
+ *
+ * Collage layout: N freely-positioned images + N optional text
+ * regions at absolute percentage-based coords. Distinct from the
+ * grid-based picture-book layouts (PageCanvas's LAYOUT_CLASS
+ * record + per-layout grid templates) because the absolute-
+ * positioning + per-element coords don't fit the CSS Grid model.
+ *
+ * CollageCanvas is mounted by PageCanvas via an early-return
+ * dispatch when ``page.layout === "collage"``.
+ *
+ * C1 ships read-only rendering. C2 adds drag-to-position (pointer
+ * events). C3 adds resize handles + z-index controls. C4 adds
+ * text-region CRUD + Tier-Property styling controls.
+ */
+
+.canvasWrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 720px;
+    margin: 0 auto;
+}
+
+.canvas {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    width: 100%;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+    /* Default background; overridable per-page via
+     * layout_config.collage.background_color. */
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+/* Individual collage images. Each rendered as a positioned div
+ * with the <img> inside. The wrapping div carries the position +
+ * size + rotation; the img stretches to 100% of the wrapper.
+ * Wrapper-based positioning means future drag-to-position
+ * (C2) can attach handlers to the wrapper without coupling to
+ * the img's intrinsic dimensions. */
+.imageWrapper {
+    position: absolute;
+    overflow: hidden;
+    /* Sane defaults that the wrapper's inline style overrides per
+     * element (x_pct, y_pct, width_pct, height_pct, z_index,
+     * rotation_deg). */
+    transform-origin: center center;
+}
+
+.image {
+    width: 100%;
+    height: 100%;
+    display: block;
+    /* fit defaults to "cover" per CollageImage shape; can be
+     * overridden via inline style. */
+    object-fit: cover;
+}
+
+/* Per-image placeholder (no asset assigned). Renders as a dashed
+ * outline with a centered icon so the slot is visible during
+ * C1's read-only state. Replaces with <img> in C3 when the user
+ * uploads via the asset picker. */
+.imagePlaceholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    border: 2px dashed color-mix(in srgb, var(--text) 30%, transparent);
+    color: color-mix(in srgb, var(--text) 50%, transparent);
+    font-size: 0.875rem;
+    box-sizing: border-box;
+}
+
+/* Text regions. Same absolute-positioning shape as images;
+ * content is rendered as a div with Tier1/2 inline styles
+ * applied. C4 adds inline editing (contenteditable or input).
+ */
+.textRegion {
+    position: absolute;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 8px;
+    /* Default backdrop so the text reads against arbitrary
+     * background colors. Tier 1 background_color override
+     * supersedes via inline style. */
+    background: rgba(255, 255, 255, 0.8);
+    color: var(--text);
+    font-size: 0.875rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* Empty-collage state: no images, no text regions. Centered
+ * hint so the editor surface reads as "add something" rather
+ * than as a rendering bug. */
+.emptyHint {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: color-mix(in srgb, var(--text) 50%, transparent);
+    font-size: 0.875rem;
+    text-align: center;
+    pointer-events: none;
+}
+
+/* Phase 3 C3 (2026-05-28). Per-image controls overlay. Hidden
+ * by default + revealed on hover/focus-within. Same pattern as
+ * PageCanvas's image-replace-button overlay so authors get a
+ * consistent affordance for image-level actions. */
+.imageControls {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+    z-index: 2;
+}
+
+.imageWrapper:hover .imageControls,
+.imageWrapper:focus-within .imageControls {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.controlBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.55);
+    color: white;
+    cursor: pointer;
+    font-size: 0.75rem;
+    transition: background 120ms ease;
+}
+
+.controlBtn:hover:not(:disabled) {
+    background: rgba(0, 0, 0, 0.8);
+}
+
+.controlBtn:focus-visible {
+    outline: 2px solid var(--accent, white);
+    outline-offset: 2px;
+}
+
+.controlBtn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+/* Phase 3 C3 footer toolbar with the Add Image button + upload
+ * error display. Sits below the canvas so it doesn't compete
+ * with the on-canvas drag affordance. */
+.toolbar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.uploadError {
+    color: var(--danger, #b00);
+    font-size: 0.875rem;
+}
+
+.fileInput {
+    display: none;
+}
+
+/* Phase 3 C4 (2026-05-28). Text region edit affordances.
+ * Drag handle at the top, editable textarea below. Handle
+ * is the ONLY surface that triggers the drag — the textarea
+ * stays focusable + editable without competing with pointer
+ * events. Per-region delete + style controls live on a top-
+ * right hover-revealed overlay (mirrors the image-controls
+ * pattern). */
+
+.textRegionDragHandle {
+    height: 16px;
+    /* Image-relative, NOT theme-relative: the text region's backdrop
+     * is a fixed white-ish overlay (rgba(255,255,255,0.8)) so text
+     * stays legible over arbitrary photos in any app theme. The grab
+     * handle therefore stays a dark tint in BOTH light + dark themes
+     * (a var(--text) tint would go light in dark mode and vanish on
+     * the white region). Bumped from 0.05/0.08 to 0.12/0.18 so it
+     * reads as an affordance. */
+    background: rgba(0, 0, 0, 0.12);
+    cursor: grab;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.18);
+    flex-shrink: 0;
+    user-select: none;
+}
+
+.textRegionDragHandle:active {
+    cursor: grabbing;
+}
+
+/* Edit-mode container: full-region flex column. Replaces the
+ * read-only ``.textRegion`` styling with a stacked layout
+ * (handle + textarea). */
+.textRegionEditable {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: stretch;
+    padding: 0;
+    /* Allow the children (handle, textarea, controls) to use
+     * their full box without the .textRegion's centered flex. */
+}
+
+.textRegionTextarea {
+    flex: 1;
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    padding: 8px;
+    resize: none;
+    outline: none;
+    /* Match the read-only div's text shape. */
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.textRegionTextarea:focus {
+    background: rgba(255, 255, 255, 0.95);
+}
+
+/* Per-text-region controls overlay. Same shape as
+ * .imageControls but positioned outside the textarea's tab
+ * order so keyboard navigation is sane. */
+.textRegionControls {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+    z-index: 2;
+}
+
+.textRegion:hover .textRegionControls,
+.textRegion:focus-within .textRegionControls {
+    opacity: 1;
+    pointer-events: auto;
+}
