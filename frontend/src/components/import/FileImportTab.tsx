@@ -216,15 +216,13 @@ export default function FileImportTab({
                         ? lang === "fr"
                             ? "Le tarif de cette fonction n’est pas encore configuré."
                             : "The price for this feature is not configured yet."
-                        : code === "payment_not_configured" ||
-                            code === "stancer_secret_missing" ||
-                            code === "atelier_public_url_missing"
+                        : code === "premium_not_available_in_community_build"
                           ? lang === "fr"
                               ? "Cette fonction premium n’est pas disponible dans l’édition Community."
                               : "This premium feature is not available in the Community edition."
                           : lang === "fr"
-                            ? "Impossible de démarrer le paiement Stancer."
-                            : "Unable to start the Stancer payment.";
+                            ? "Impossible d’ouvrir l’accès premium."
+                            : "Unable to open premium access.";
                 notify.error(message, error);
                 setStartingPayment(false);
                 return;
@@ -528,8 +526,8 @@ export default function FileImportTab({
                     >
                         {startingPayment
                             ? lang === "fr"
-                                ? "Ouverture de Stancer…"
-                                : "Opening Stancer…"
+                                ? "Ouverture de l’accès premium…"
+                                : "Opening premium access…"
                             : format === "pdf" &&
                                 pdfMode === "simplify" &&
                                 !simplifyUnlocked
